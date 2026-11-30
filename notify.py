@@ -8,6 +8,10 @@ import httpx
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 GEMINI_KEY = os.environ["GEMINI_API_KEY"]
+TOKEN = "".join(c for c in TOKEN if c.isascii() and c.isprintable() and c != " ")
+CHAT_ID = "".join(c for c in CHAT_ID if c.isascii() and c.isprintable() and c != " ")
+GEMINI_KEY = "".join(c for c in GEMINI_KEY if c.isascii() and c.isprintable() and c != " ")
+
 MODEL = os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
 TZ = ZoneInfo(os.getenv("BOT_TZ") or "Africa/Algiers")
 # أسماء فرق بالإنجليزية مفصولة بفواصل. اتركها فارغة لكل المباريات.
