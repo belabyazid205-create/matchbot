@@ -12,12 +12,20 @@ TOKEN = "".join(c for c in TOKEN if c.isascii() and c.isprintable() and c != " "
 CHAT_ID = "".join(c for c in CHAT_ID if c.isascii() and c.isprintable() and c != " ")
 GEMINI_KEY = "".join(c for c in GEMINI_KEY if c.isascii() and c.isprintable() and c != " ")
 
-MODEL = os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
+MODELS = [
+    m for m in [
+        os.getenv("GEMINI_MODEL"),
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ] if m
+]
 TZ = ZoneInfo(os.getenv("BOT_TZ") or "Africa/Algiers")
 # أسماء فرق بالإنجليزية مفصولة بفواصل. اتركها فارغة لكل المباريات.
 TEAMS = [t.strip().lower() for t in (os.getenv("TEAMS") or "").split(",") if t.strip()]
-MAX_PER_DAY = int(os.getenv("MAX_PER_DAY") or 6)  # حد يومي لحماية الحصة المجانية
-MIN_BEFORE, MAX_BEFORE = 5, 120 # دقائق قبل المباراة
+MAX_PER_DAY = int(os.getenv("MAX_PER_DAY") or 6)
+MIN_BEFORE, MAX_BEFORE = 5, 120
 STATE_FILE = "sent.json"
 
 LEAGUES = {
@@ -104,21 +112,33 @@ def analyze(http, e):
         f"موعد الانطلاق: {kick} (بتوقيت {TZ.key})\n"
         "ابحث عن آخر الأخبار والتشكيلات والغيابات ثم حلل المباراة."
     )
-    r = http.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
-        headers={"x-goog-api-key": GEMINI_KEY},
-        json={
-            "systemInstruction": {"parts": [{"text": SYSTEM}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "tools": [{"google_search": {}}],
-        },
-    )
-    r.raise_for_status()
-    parts = r.json()["candidates"][0]["content"]["parts"]
-    text = "".join(p.get("text", "") for p in parts).strip()
-    if not text:
-        raise RuntimeError("empty analysis")
-    return text
+    last = None
+    for model in MODELS:
+        for search in (True, False):
+            body = {
+                "systemInstruction": {"parts": [{"text": SYSTEM}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            }
+            if search:
+                body["tools"] = [{"google_search": {}}]
+            try:
+                r = http.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": GEMINI_KEY},
+                    json=body,
+                )
+                r.raise_for_status()
+                parts = r.json()["candidates"][0]["content"]["parts"]
+                text = "".join(p.get("text", "") for p in parts).strip()
+                if text:
+                    print("model used:", model, "| search:", search)
+                    if not search:
+                        text = "⚠️ بدون بحث في الويب، فقد تكون المعلومات غير محدثة.\n\n" + text
+                    return text
+            except Exception as ex:
+                last = ex
+                print("model failed:", model, "| search:", search, "|", ex)
+    raise RuntimeError(f"all models failed: {last}")
 
 
 def send(http, text):
@@ -156,7 +176,7 @@ def main():
                 send(http, header + text)
             except Exception as ex:
                 print("failed:", e["id"], ex)
-                continue  # نعيد المحاولة في التشغيل القادم
+                continue
             state["sent"].append(e["id"])
             used += 1
             state["count"][today] = used
