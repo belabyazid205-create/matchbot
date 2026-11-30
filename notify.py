@@ -13,7 +13,7 @@ TZ = ZoneInfo(os.getenv("BOT_TZ") or "Africa/Algiers")
 # أسماء فرق بالإنجليزية مفصولة بفواصل. اتركها فارغة لكل المباريات.
 TEAMS = [t.strip().lower() for t in (os.getenv("TEAMS") or "").split(",") if t.strip()]
 MAX_PER_DAY = int(os.getenv("MAX_PER_DAY") or 6)  # حد يومي لحماية الحصة المجانية
-MIN_BEFORE, MAX_BEFORE = 20, 70  # دقائق قبل المباراة
+MIN_BEFORE, MAX_BEFORE = 5, 120 # دقائق قبل المباراة
 STATE_FILE = "sent.json"
 
 LEAGUES = {
